@@ -1,0 +1,6 @@
+{
+  "usingComponents": {
+    "addAlias": "/components/addNxAlias/addNxAlias" ,
+    "addStandard": "/components/addStandard/addStandard" 
+  }
+}

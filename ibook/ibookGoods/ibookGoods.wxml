@@ -1,0 +1,181 @@
+<view id="mjltest">
+
+  <view class="top_back_fixed" hidden="{{hide1}}">
+
+    <view class=" flex-row with-border-bottom " style="background: {{color}}; padding-top: {{statusBarHeight}}rpx; height: 90rpx;">
+      <image src='../../../../images/back-gray.png' class="back_icon" bindtap="toBack"></image>
+      <view class="flex-column">
+        <text class="top_bar_title">{{fatherName}} </text>
+        <text class="">{{disInfo.nxDistributerName}}</text>
+      </view>
+    </view>
+
+    <view class=" flex-row-reverse  with-padding  with-border-bottom">
+
+      <view class="flex-column-center" bindtap="toAdd">
+        <image src="../../../../images/add-bold-2.png" class="icon"></image>
+      </view>
+    </view>
+  </view>
+
+
+
+  <!---->
+  <view class="flex-column " style="margin-top: {{110 + statusBarHeight}}rpx; ">
+    <view class="flex-column with-padding with-border-bottom {{index + 1 == goodsList.length ?'is-last' : ''}}" wx:for="{{goodsList}}" wx:for-item="item" wx:for-index="goodsIndex" wx:key="nxGoodsId">
+      <view class="flex-column">
+        <view class="flex-row with-tbl-padding normal" style="width:{{windowWidth - 100}}rpx;">
+          <text class="margin-l-right">{{goodsIndex + 1}}.</text>
+
+          <view class="with-padding flex-row-default" style="margin-top: 40rpx;">
+            <image class='' src='{{url + item.nxGoodsFile}}' style="width:160rpx; height:160rpx;"></image>
+          </view>
+
+          <view class="flex-row-between">
+
+            <view class="flex-column">
+              <view class="flex-row" style="width: {{windowWidth - 340}}rpx;">
+                <text class="brand" wx:if="{{item.nxGoodsBrand !== null && item.nxGoodsBrand.length > 0}}">{{item.nxGoodsBrand}}</text>
+                <text class=" ">{{item.nxGoodsName}}</text>
+                <image src="{{item.nxGoodsIsOldestSon == '1' ? '/images/25yanzhengma-2.png' : ''}}" mode="aspectFill" class="icon margin-left" />
+                <image src="{{item.nxGoodsIsHidden == '1' ? '/images/xiuxi-2.png' : ''}}" mode="aspectFill" class="icon margin-left" />
+                <!-- <text>{{item.nxGoodsSort}}-{{item.nxGoodsSonsSort}}</text> -->
+              </view>
+              <view class="flex-row middle">
+          <text class="margin-l-right gray">规格:</text>
+            <text class="margin-l-right" wx:if="{{item.nxGoodsStandardWeight !== null && item.nxGoodsStandardWeight.length > 0}}">{{item.nxGoodsStandardWeight}}/{{item.nxGoodsStandardname}}</text>
+          <text class="margin-l-right" wx:else>{{item.nxGoodsStandardname}}</text>
+          <text class="gray margin-l-right" wx:if="{{item.nxGoodsDetail !== null && item.nxGoodsDetail.length > 0}}">{{item.nxGoodsDetail}}</text>
+          <text class="gray small" wx:if="{{item.nxGoodsPlace !== null && item.nxGoodsPlace.length > 0}}">产地: {{item.nxGoodsPlace}}</text>
+
+    
+          </view>
+
+
+
+              <view class="with-tbl-padding gray flex-row ">
+                <view class="shrink_fix margin-l-right">订货单位:</view>
+                <view class="shrink_change flex-row-wrap">
+                  <text class="standard ">{{item.nxGoodsStandardname}}</text>
+                  <view class=" ">
+                    <text class="standard" wx:for="{{item.nxGoodsStandardEntities}}" wx:for-item="standard" wx:for-index="indexStandard" data-name="{{item.nxGoodsName}}" data-standard="{{standard}}" data-index="{{goodsIndex}}" data-standardname="{{standard.nxStandardName}}" data-item="{{item}}"  catchtap="editStandard" data-type="standard" data-indexstandard="{{indexStandard}}">{{standard.nxStandardName}}</text>
+                    <text class="standard" bindtap="toAddStandard" data-item="{{item}}" data-index="{{goodsIndex}}">+</text>
+                  </view>
+
+                </view>
+              </view>
+              <view class="with-tbl-padding gray flex-row ">
+                <view class="flex-row">
+                  <view class="shrink_fix margin-l-right">别名:</view>
+                  <view class="shrink_change flex-row-wrap">
+                    <text class="standard" wx:for="{{item.nxAliasEntities}}" wx:for-item="alias" data-name="{{item.nxGoodsName}}" wx:for-index="indexAlias" data-alias="{{alias}}" data-index="{{goodsIndex}}" data-aliasname="{{alias.nxAliasName}}" data-alias="{{alias}}" data-item="{{item}}" data-alias="{{alias}}" data-type="alias" data-indexalias="{{indexAlias}}" catchtap="clickItem">{{alias.nxAliasName}}</text>
+
+                    <text class="standard" bind:tap="addAlias" data-item="{{item}}" data-index="{{goodsIndex}}">+</text>
+                  </view>
+                </view>
+
+              </view>
+
+
+            </view>
+
+
+            <view class="flex-column">
+              <view class="felx-column-center iconClick" wx:if="{{item.isDownload == 1}}" bindtap="cancleDownloadGoods" data-dis_goods_id="{{item.nxDistributerGoodsEntity.nxDistributerGoodsId}}" data-dis_goods_father_id="{{item.nxDistributerGoodsEntity.nxDgDfgGoodsFatherId}}" data-item="{{item}}" data-index="{{goodsIndex}}">
+                <image class="icon " src="/images/duihao.png"></image>
+              </view>
+              <view class="flex-column-center iconClick" bindtap="downLoadGoods" data-item="{{item}}" data-index="{{goodsIndex}}" wx:else hover-class="hover">
+                <image class="icon" src="/images/download.png"></image>
+              </view>
+
+            </view>
+
+
+          </view>
+
+
+        </view>
+
+      </view>
+
+      <view class="flex-row">
+        <!-- <view class="quarter-row" bindtap="addAlias" data-item="{{item}}" data-index="{{goodsIndex}}" >
+          <view class="flex-column-center ">
+            <text class="applyBtn extremeSmall">添加别名</text>
+          </view>
+        </view> -->
+        <view class="quarter-row" bindtap="editGoods" data-id="{{item.nxGoodsId}}">
+          <view class="flex-column-center ">
+            <text class="applyBtn extremeSmall">详细</text>
+          </view>
+        </view>
+        <view class="quarter-row" bindtap="editPicture" data-item="{{item}}">
+          <view class="flex-column-center">
+            <text class="applyBtn">修图</text>
+          </view>
+        </view>
+
+        <view class="quarter-row" bindtap="toAntherGrandId"   data-item="{{item}}">
+            <view class="flex-column-center">
+              <text class="applyBtn">父移</text>
+            </view>
+          </view>
+
+        <view class="quarter-row" bindtap="toAntherFatherId" data-id="{{item.nxGoodsId}}"
+         data-item="{{item}}">
+            <view class="flex-column-center">
+              <text class="applyBtn">品移</text>
+            </view>
+          </view>
+
+          <view class="quarter-row" bindtap="exchangeGoods" data-id="{{item.nxGoodsId}}"
+         data-item="{{item}}">
+            <view class="flex-column-center">
+              <text class="applyBtn">找替代</text>
+            </view>
+          </view>
+
+        <block wx:if="{{item.isDownload ==  1}}">
+          <view class="quarter-row" bindtap="toQuick" data-id="{{item.nxGoodsId}}">
+          <view class="flex-column-center">
+            <text class="applyBtn">替换临时</text>
+          </view>
+        </view>
+         
+        </block>
+
+
+      </view>
+    </view>
+  </view>
+</view>
+
+<view class="with-padding gray small" wx:if="{{currentPage == totalPage}}" style="text-align:center;">没有数据啦！
+</view>
+
+<!--  -->
+
+
+
+
+
+<addAlias show="{{showAddAlias}}" bindgetFocus="getFocus" bindconfirm="confirmAlias" binddeleteAlias="_deleteAlias" bindcancle="cancle" depGoodsName="{{depGoodsName}}" itemAlias="{{itemAlias}}" windowHeight="{{windowHeight}}" />
+
+
+
+<addStandard show="{{showAdd}}" bindconfirm="confirmAdd" nxGoodsName="{{nxGoodsName}}" standardName="{{standardName}}" windowHeight="{{windowHeight}}" itemStandard="{{itemStandard}}" binddeleteStandard="delStandard" />
+
+
+<!-- mask -->
+<view class='mask {{showOperation ? "is-active" : ""}}' catchtap="hideMask" style="height:{{maskHeight > windowHeight ? maskHeight : windowHeight}}rpx;">
+  <!-- + scrollViewTop -->
+  <view class="whiteBack" wx:if="{{showChoice}}" style="margin-top:{{scrollViewTop > 0 ? (windowHeight - 240)/2 + scrollViewTop : (windowHeight - 240)/2  }}rpx;margin-left: 50rpx; width:{{windowWidth - 100}}rpx;">
+    <view class="with-padding margin_bottom with-border-bottom" bindtap="edit">
+      编辑
+    </view>
+    <view class="with-padding" bindtap="delete">删除</view>
+  </view>
+
+
+</view>
+<!-- ./mask -->

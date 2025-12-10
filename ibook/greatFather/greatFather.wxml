@@ -1,0 +1,59 @@
+<view class="middle">
+  <view class="top_bar flex-row " hidden="{{hide}}" style=" padding-top: {{statusBarHeight}}rpx;">
+    <image src="../../../../images/back-gray.png" class="back_icon" bindtap="toBack"></image>
+    <view class="flex-column">
+      <block wx:if="{{type == 'moveToNewGrand'}}">
+        <text class="top_bar_title">父移</text>
+      </block>
+      <block wx:elif="{{type == 'moveToNewFather'}}">
+        <text class="top_bar_title">品移</text>
+      </block>
+      <block wx:else="">
+        <text class="top_bar_title">替换</text>
+      </block>
+    </view>
+  </view>
+
+  <view class="flex-column  " style="margin-top: {{140 + statusBarHeight}}rpx; ">
+      <view class="flex-column-center normal five-weight">
+        <view>{{exchangeGoods.nxGoodsName}}</view>
+       </view>
+   
+    <view class="flex-column with-padding" wx:for="{{fatherArr}}" wx:for-index="greatGrandIndex" wx:for-item="greatGrand" >
+      <view class="with-padding flex-row-between with-border-bottom">
+        <view class="flex-row big gray">
+          <text class="margin-right">{{greatGrandIndex + 1}}</text>
+          <text>{{greatGrand.nxGoodsName}}</text>
+        </view>
+        <view bindtap="openGreatGrand" data-index="{{greatGrandIndex}}">
+          <image src="../../../../images/add-bold-2.png" class="icon"></image>
+        </view>
+      </view>
+
+      <!-- grand -->
+       <view class="flex-column with-padding"  wx:if="{{openGreatGrandIndex == greatGrandIndex }}" wx:for="{{greatGrand.nxGoodsEntityList}}" wx:for-item="grand" wx:for-index="grandIndex">
+        <view class="flex-row-between with-padding with-border-bottom normal gray" >
+        <view>
+         <text class="margin-right ">{{grandIndex + 1}}.</text>
+         <text>{{grand.nxGoodsName}}</text>
+        </view>
+        
+        <view class="" bindtap="toGrand" data-id="{{grand.nxGoodsId}}">
+        <image src="../../../../images/arrow-right-3.png" class="icon"></image>
+        </view>
+      </view>
+
+      
+       </view>
+     
+
+
+
+    </view>
+
+
+  </view>
+
+
+
+</view>

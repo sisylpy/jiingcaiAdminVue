@@ -1,0 +1,152 @@
+<view class="middle">
+  <view class="top_bar flex-row " hidden="{{hide}}" style=" padding-top: {{statusBarHeight}}rpx;">
+    <image src="../../../../images/back-gray.png" class="back_icon" bindtap="toBack"></image>
+    <view class="flex-column">
+      <text class="top_bar_title" wx:if="{{editGoods == 'yes'}}">修改商品</text>
+      <text class="top_bar_title" wx:else>新商品</text>
+    </view>
+  </view>
+
+  <view class="flex-column margin_bottom " style="margin-top: {{140 + statusBarHeight}}rpx; ">
+
+    <view class="whiteBack with-padding ">
+
+      <view class=" flex-row with-padding">
+        <text class="gray shrink_fix margin-l-right gray ">类别</text>
+        <text class="inputAddGoods with-tbl-padding">{{editGoods == 'yes' ? goods.grandGoods.nxGoodsName : grandName}}</text>
+      </view>
+      <view class=" flex-row with-padding">
+        <text class="gray shrink_fix margin-l-right gray ">商品名称(必填项)</text>
+        <input class="inputAddGoods with-tb-padding"   bindinput="getGoodsContent" value="{{editGoods == 'yes'  ? goods.nxGoodsName : name}}" data-type="3" bindconfirm="focusStandard" ></input>
+      </view>
+
+      <view class="flex-row  with-padding">
+        <view class=" flex-row half-row">
+          <text class="gray shrink_fix margin-l-right gray ">规格(必填项)</text>
+          <input class="inputAddGoods with-tb-padding" bindinput="getGoodsContent" value="{{editGoods == 'yes' ? goods.nxGoodsStandardname : ''}}" data-type="4" focus="{{focusStandard ? true : ''}}" ></input>
+        </view>
+        <view class=" flex-row half-row">
+          <text class="gray shrink_fix margin-l-right gray small">规格重量</text>
+          <input class="inputAddGoods with-tb-padding" bindinput="getGoodsContent" value="{{editGoods == 'yes'   ? goods.nxGoodsStandardWeight : ''}}" data-type="5"></input>
+        </view>
+      </view>
+
+
+      <view class=" flex-row  with-padding">
+        <text class="gray shrink_fix margin-l-right gray small">外包装数量</text>
+        <input class="inputAddGoods with-tbl-padding" type="digit" bindinput="getGoodsContent" value="{{editGoods == 'yes'  ? goods.nxGoodsItemsPerCarton : itemsPerCarton}}" data-type="15"></input>
+      </view>
+
+      <view class=" flex-row  with-padding">
+        <text class="gray shrink_fix margin-l-right gray small">外包装名称</text>
+        <input class="inputAddGoods with-tbl-padding" bindinput="getGoodsContent" value="{{editGoods == 'yes'  ? goods.nxGoodsCartonUnit : cartonUnit}}" data-type="14"></input>
+      </view>
+
+
+
+
+      <!-- <view class=" flex-row  with-padding">
+        <text class="gray shrink_fix margin-l-right gray small">保质期(天)(必填项)</text>
+        <input class="inputAddGoods with-tbl-padding" type="digit" bindinput="getGoodsContent" value="{{editGoods == 'yes'  ? goods.nxGoodsQuantityDays : quantityDays}}" data-type="13"></input>
+      </view> -->
+    
+
+
+      <view class="flex-row  with-padding">
+        <view class=" flex-row half-row">
+          <text class="gray shrink_fix margin-l-right gray small">品牌</text>
+          <input class="inputAddGoods with-tbl-padding" bindinput="getGoodsContent" value="{{editGoods == 'yes'  ? goods.nxGoodsBrand : ''}}" data-type="0"></input>
+        </view>
+        <!-- <view class=" flex-row half-row">
+          <text class="gray shrink_fix margin-l-right gray small">产地</text>
+          <input class="inputAddGoods with-tbl-padding" bindinput="getGoodsContent" value="{{editGoods == 'yes' ? goods.nxGoodsPlace : ''}}" data-type="1"></input>
+        </view> -->
+      </view>
+
+
+
+
+      <!-- <view class=" flex-row  with-padding">
+        <text class="gray shrink_fix margin-l-right gray small">说明</text>
+        <input class="inputAddGoods with-tbl-padding" bindinput="getGoodsContent" value="{{editGoods == 'yes'  ? goods.nxGoodsDetail : ''}}" data-type="2"></input>
+      </view> -->
+     
+
+      <view class=" flex-row  with-padding">
+        <view class="flex-row half-row">
+          <text class="gray shrink_fix margin-l-right gray small">排序</text>
+        <input class="inputAddGoods with-tbl-padding" bindinput="getGoodsContent" value="{{editGoods == 'yes'   ? goods.nxGoodsSonsSort : size}}" data-type="12"></input>
+        </view>
+        <view class="flex-row half-row">
+          <text class="gray shrink_fix margin-l-right gray small">隐藏</text>
+          <checkbox  bindtap="changeHidden" checked="{{editGoods == 'yes' ? goods.nxGoodsIsHidden == 1 : isHidden == 1   ? 'true' :'' }}"/>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="flex-row  ">
+    <view class="delBtn with-padding third-row" hover-class="hover" wx:if="{{editGoods == 'yes'}}" bindtap="deleteGoodsWithFather">删除商品</view>
+
+    <view class="half-row" style=" margin-left: 40rpx;">
+      <view class="with-padding barBtn " hover-class="hoaver" bindtap="editNxGoods" wx:if="{{editGoods == 'yes'}}">修改并更新配送商品</view>
+      <view class="with-padding barBtn {{canSave ? 'is-active' : ''}}" hover-class="hover" bindtap="{{canSave ? 'saveNxGoods' : ''}}" wx:else>添加</view>
+    </view>
+  </view>
+
+
+</view>
+
+
+
+<!-- mask -->
+<view class='mask {{showTishi ? "is-active" : ""}}' catchtap="hideMask" style="height:{{maskHeight > windowHeight ? maskHeight : windowHeight}}rpx;">
+  <!-- + scrollViewTop -->
+  <view class="whiteBack normal" style="margin-top:{{haveSame == 2 ? '400': '300'}}rpx;margin-left: 50rpx; width:{{windowWidth - 100}}rpx;">
+
+    <block wx:if="{{haveSame == 3}}">
+      <view class="flex-column-center with-padding small">
+        <image src="/images/smile.png" mode="aspectFill" class="icon" />
+        <text>已经有相同的商品啦!</text>
+      </view>
+      <view class="with-padding">
+      <view class="with-padding  with-border-bottom" wx:for="{{showArr}}" bindtap="orderGoods" data-item="{{item}}">
+        <text class="{{item.nxGoodsBrand !== null ? brand: ''}}"> {{item.nxGoodsBrand !== null ? item.nxGoodsBrand: ''}}</text>
+        <text class="margin-right"> {{item.nxGoodsName}}</text>
+        <text>({{item.nxGoodsStandardname}})</text>
+      </view>
+    </view>
+    </block>
+
+    <block wx:if="{{haveSame == 2}}">
+      <view class="flex-column-center with-padding small" >
+      <image src="/images/smile.png" mode="aspectFill" class="icon" />
+      <text>请在该商品下添加子商品</text>
+    </view>
+    <view class="with-padding">
+      <view class="with-padding  with-border-bottom" wx:for="{{showArr}}" bindtap="openGoods" data-item="{{item}}" >
+        <text class="margin-right"> {{item.nxGoodsName}}</text>
+      </view>
+    </view>
+
+    </block>
+
+   
+    
+
+    <view class="flex-row with-padding" wx:if="{{haveSame == 1}}">
+      <view class="half-row flex-column-center">
+        关闭
+      </view>
+      <view class="half-row flex-column-center" bindtap="againSave">
+        确定添加
+      </view>
+
+    </view>
+
+  </view>
+
+
+
+</view>
+<!-- ./mask -->

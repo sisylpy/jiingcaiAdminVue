@@ -1,0 +1,79 @@
+
+
+<view class='flex-column'>
+  <view class="top_back flex-row with-border-bottom" style="padding-top: {{statusBarHeight}}rpx;">
+		<image src="../../../../images/back.png" class="back_icon" bindtap="toBack"></image>
+		<view class="flex-column">
+			<text class="top_bar_title">修改商品位置</text>
+		</view>
+	</view>
+
+	<!-- <view class="top_bar flex-row"  > 
+		<image src="../../../../images/back-white.png" class="back_icon" bindtap="toBack"></image>
+		<view class="flex-column">
+			<text class="top_bar_title">修改商品位置</text>
+		</view>
+	</view> -->
+
+   
+  
+    <movable-area class='movable-area' style='display:{{movableViewInfo.showClass}}; height:{{pageInfo.scrollHeight}}vh; margin-top: {{20 + statusBarHeight}}rpx;'>
+    <movable-view class='outer_row flex-row list-row movable-row' out-of-bounds='true' damping='999'
+      style='height:{{pageInfo.rowHeight}}rpx;width: {{windowWidth}}rpx; ' direction="vertical" y="{{movableViewInfo.y}}">
+      <view class=" flex-row normal" style="height:{{pageInfo.rowHeight}}rpx;width: {{windowWidth - 110}}rpx; ">
+        <view  class="margin-right">{{pageInfo.startIndex+1}}.</view>
+        <view> {{movableViewInfo.shelfGoods}}</view>
+      </view>
+      <view  class="flex-column-center">
+          <image
+          data-index='{{index}}'
+                bindtouchstart='dragStart' 
+                bindtouchmove='dragMove'
+                bindtouchend='dragEnd'
+          src="../../../../images/changeorder.png" class="icon"></image>
+
+      </view>
+    </movable-view>
+  </movable-area>
+
+  <scroll-view scroll-y='{{pageInfo.scrollY}}' style='height: {{pageInfo.scrollHeight}}vh; margin-top: {{120 + statusBarHeight}}rpx;'>
+    <block wx:for='{{shelfGoodsList}}'>
+      <view class='flex-row normal list-row {{pageInfo.readyPlaceIndex == index ? "ready-place" : ""}}'
+        style='height: {{pageInfo.rowHeight}}rpx;'>
+        <view class="inner_row flex-row" style="width: {{windowWidth - 240}}rpx;">
+        <!-- <view class="margin-right">{{item.nxDgsgSort}}.</view> -->
+        <view class="margin-right">{{index  +1}}.</view>
+
+          <view>
+            <text class="margin-l-right">{{item.nxGoodsName}}</text>
+            
+          </view>
+          
+      </view>
+      <view class="flex-row" style="width: 200rpx;">
+       
+          <view class="flex-column-center half-row " 
+          >
+            <image src="../../../../images/changeorder.png "   
+            data-index='{{index }}'
+                bindtouchstart='dragStart' 
+                bindtouchmove='dragMove'
+                bindtouchend='dragEnd'
+          class="icon"></image>
+          </view>
+         
+
+      </view>
+        
+      </view>
+    </block>
+
+  </scroll-view>
+  
+ 
+</view>
+
+<view class=" btn_main {{isChanged ? 'next' : ''}}" style="margin-left: 2%;">
+		<view class="" bindtap="saveChange">保存修改商品</view>
+	</view>
+

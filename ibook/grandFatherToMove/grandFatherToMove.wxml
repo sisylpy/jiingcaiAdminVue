@@ -1,0 +1,31 @@
+<view class="middle">
+  <view class="top_bar flex-row " hidden="{{hide}}" style=" padding-top: {{statusBarHeight}}rpx;">
+    <image src="../../../../images/back-gray.png" class="back_icon" bindtap="toBack"></image>
+    <view class="flex-column">
+      <text class="top_bar_title">父移</text>
+    </view>
+  </view>
+
+  <view class="flex-column  " style="margin-top: {{140 + statusBarHeight}}rpx; ">
+<!--  -->
+
+    <view class="flex-column with-padding" wx:for="{{fatherArr}}" wx:for-item="grand" >
+      <view class="with-padding flex-row-between with-border-bottom">
+        <view class="flex-row big gray">
+          <text class="margin-right">{{index + 1}}</text>
+          <text>{{grand.nxGoodsName}}</text>
+        </view>
+        <view bindtap="choiceGrand" data-sort="{{grand.nxGoodsSort}}">
+          <image src="../../../../images/edit.png" class="icon"></image>
+        </view>
+      </view>
+
+    
+    </view>
+
+
+  </view>
+
+
+
+</view>

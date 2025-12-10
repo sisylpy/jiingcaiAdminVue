@@ -1,0 +1,73 @@
+<view id="mjltest">
+	<view class="top_back flex-row " style="padding-top: {{statusBarHeight}}rpx;">
+    <image src='../../../../images/back-gray.png' class="back_icon" bindtap="toBack"></image>
+		<view class="flex-column">
+			<text class="top_bar_title">临时商品</text>
+		</view>
+	</view>
+
+	<!---->
+	<view class="flex-column " style="margin-top: {{90 + statusBarHeight}}rpx;">
+		<view class="flex-row-between with-padding with-border-bottom {{index + 1 == goodsList.length ?'is-last' : ''}}"
+			wx:for="{{goodsList}}" wx:for-item="item" wx:for-index="goodsIndex">
+			<view class="flex-column">
+				<view class="flex-row with-tbl-padding normal" style="width:{{windowWidth - 100}}rpx;">
+					<text class="margin-l-right">{{goodsIndex + 1}}.</text>
+					<text class="brand"
+						wx:if="{{item.nxDgGoodsBrand !== null && item.nxDgGoodsBrand.length > 0}}">{{item.nxDgGoodsBrand}}</text>
+					<text class=" margin-right">{{item.nxDgGoodsName}}</text>
+          <text class=" ">单位:{{item.nxDgGoodsStandardname}}</text>
+        	<text class="gray"
+						wx:if="{{item.nxDgGoodsDetail !== null && item.nxDgGoodsDetail.length > 0}}">{{item.nxDgGoodsDetail}}</text>
+				</view>
+         <view  class="with-lr-padding middle" >
+          <view  class="margin-left gray flex-row" wx:for="{{item.nxDepartmentOrdersEntities}}" wx:for-item="order"> 
+            <text class="margin-right ">订货:</text>
+             <!-- gbDepartment order -->
+             <block wx:if="{{order.gbDepartmentEntity !== null}}">
+                                <view class="flex-row ">
+                                  <text wx:if="{{order.gbDepartmentEntity.gbDepartmentFatherId > 0}}">{{order.gbDepartmentEntity.fatherGbDepartmentEntity.gbDepartmentName}}.</text>
+                                  <text>{{order.gbDepartmentEntity.gbDepartmentName}}</text>
+                                </view>
+                              </block>
+                              <!-- nxRestraunt order -->
+                              <block wx:if="{{order.nxRestrauntEntity !== null}}">
+                                <view class="flex-row ">
+                                  <text>{{order.nxRestrauntEntity.nxRestrauntAttrName}}</text>
+                                </view>
+                              </block>
+
+                              <block wx:else>
+                                <view class="flex-row ">
+                                  <text wx:if="{{order.nxDepartmentEntity.nxDepartmentFatherId > 0}}">{{order.nxDepartmentEntity.fatherDepartmentEntity.nxDepartmentName}}.</text>
+                                  <text class="">{{order.nxDepartmentEntity.nxDepartmentName}}</text>
+                                </view>
+                              </block>
+
+            <text class="margin-left">{{order.nxDoQuantity}}{{order.nxDoStandard}}</text>
+          </view>
+         </view>
+			</view>
+
+       <view class="flex-column" wx:if="{{goodsId !== null}}">
+        
+      <view class="btnClick " bindtap="toExchange" data-item="{{item}}" data-id="{{item.nxDistributerGoodsId}}" style="margin-top: 20rpx;">
+      <text class="mainColor" style="border-radius: 40rpx;padding: 2rpx 6rpx; border: 1px solid gray; ">替换</text>
+			</view>
+       </view>
+       <view wx:else="">
+      
+      <view  wx:if="{{item.nxDepartmentOrdersEntities.length == 0}}" class="btnClick" bindtap="del"  data-id="{{item.nxDistributerGoodsId}}">
+				<image src="../../../../images/del.png" class="icon"></image>
+			</view>
+       </view>
+		
+		</view>
+	</view>
+</view>
+
+<view class="with-padding gray small" style="text-align:center;">没有数据啦！
+</view>
+
+<!--  -->
+
