@@ -61,6 +61,16 @@ const routes = [
     path: '/add-catalogue',
     name: 'AddCatalogue',
     component: () => import('@/views/ibook/AddCatalogue.vue')
+  },
+  {
+    path: '/prompt-manage',
+    name: 'PromptManage',
+    component: () => import('@/views/admin/PromptManage.vue')
+  },
+  {
+    path: '/excel-upload',
+    name: 'ExcelUpload',
+    component: () => import('@/views/ibook/ExcelUpload.vue')
   }
 ]
 

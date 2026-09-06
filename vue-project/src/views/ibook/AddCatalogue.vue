@@ -110,7 +110,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -193,11 +193,28 @@ const handleSave = async () => {
         console.log('相同商品列表:', res.result.data.arr)
       } else {
         ElMessage.success('添加成功')
-        // 触发刷新三级分类列表事件
-        window.dispatchEvent(new CustomEvent('refresh-catalogue-list'))
+        // 使用 localStorage 传递刷新信息，确保返回后能刷新
+        console.log('添加三级分类成功，保存刷新标志，grandId:', grandId.value)
+        // 保存新添加的三级分类信息，用于刷新后自动选中
+        const refreshData = {
+          grandId: grandId.value,
+          newCatalogue: {
+            nxGoodsName: form.value.nxGoodsName,
+            nxGoodsStandardname: form.value.nxGoodsStandardname
+          }
+        }
+        localStorage.setItem('refresh-catalogue-list', JSON.stringify(refreshData))
+        // 同时触发事件（以防万一）
+        const refreshEvent = new CustomEvent('refresh-catalogue-list', {
+          detail: refreshData
+        })
+        window.dispatchEvent(refreshEvent)
+        console.log('刷新事件已触发')
+        // 使用 nextTick 确保事件处理完成后再返回
+        await nextTick()
         setTimeout(() => {
           router.back()
-        }, 500)
+        }, 200)
       }
     } else {
       ElMessage.error(res.result.msg || '添加失败')

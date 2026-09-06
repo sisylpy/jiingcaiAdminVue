@@ -60,7 +60,7 @@
 
     <!-- 操作按钮 -->
     <div class="action-bar">
-      <el-button size="small" type="primary" @click="handleAdd">新增</el-button>
+      <el-button size="small" type="primary" @click="handleAdd">新增三级</el-button>
       <el-button size="small" @click="handleDelete">删除</el-button>
       <el-button 
         v-if="!isSortMode"
@@ -360,12 +360,15 @@ const handleSortInputChange = () => {
 // 获取父类信息
 const getParentInfo = (item) => {
   // 优先显示 fatherGoods（三级分类）
+  if (item.fatherGoods && item.fatherGoods.nxGoodsName && item.grandGoods && item.grandGoods.nxGoodsName ) {
+    return item.grandGoods.nxGoodsName + " < "+ item.fatherGoods.nxGoodsName
+  }
   if (item.fatherGoods && item.fatherGoods.nxGoodsName) {
-    return item.fatherGoods.nxGoodsName
+    return  item.fatherGoods.nxGoodsName
   }
   // 如果没有 fatherGoods，显示 grandGoods（二级分类）
   if (item.grandGoods && item.grandGoods.nxGoodsName) {
-    return item.grandGoods.nxGoodsName
+    return   item.grandGoods.nxGoodsName
   }
   return null
 }

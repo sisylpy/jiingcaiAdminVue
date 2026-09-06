@@ -6,7 +6,6 @@ import {
   getSubNameByFatherId,
   disGetIbookGoods,
   queryAllGoodsWithNxDisByQuickSearch,
-  queryCategoryGoodsWithNxDisByQuickSearch,
   downDisGoods,
   cancleDownDisGoods,
   saveAlias,
@@ -49,7 +48,20 @@ export const useIbookStore = defineStore('ibook', () => {
   const goodsSearchStr = ref('')
   const goodsSearchType = ref(0)
   const isSearchingGoods = ref(false)
-  const goodsSearchResults = ref([])
+
+  // 本地过滤商品：按名称、品牌、拼音、规格、别名匹配
+  const filterGoodsByKeyword = (list, keyword) => {
+    if (!keyword || !keyword.trim()) return list
+    const k = keyword.trim().toLowerCase()
+    return list.filter(g => {
+      const name = (g.nxGoodsName || '').toLowerCase()
+      const brand = (g.nxGoodsBrand || '').toLowerCase()
+      const pinyin = ((g.nxGoodsPinyin || '') + (g.nxGoodsPy || '')).toLowerCase()
+      const standard = (g.nxGoodsStandardname || '').toLowerCase()
+      const aliases = (g.nxAliasEntities || []).map(a => (a.nxAliasName || '').toLowerCase()).join(' ')
+      return name.includes(k) || brand.includes(k) || pinyin.includes(k) || standard.includes(k) || aliases.includes(k)
+    })
+  }
 
   // ========== 计算属性 ==========
   const displayCatalogueList = computed(() => {
@@ -60,7 +72,7 @@ export const useIbookStore = defineStore('ibook', () => {
   })
 
   const displayGoodsList = computed(() => {
-    let list = isSearchingGoods.value ? goodsSearchResults.value : goodsList.value
+    const list = filterGoodsByKeyword(goodsList.value, goodsSearchStr.value)
     // 按照 nxGoodsSonsSort 排序（升序）
     const sorted = [...list].sort((a, b) => {
       // 转换为数字，处理 null、undefined、空字符串等情况
@@ -191,12 +203,14 @@ export const useIbookStore = defineStore('ibook', () => {
    * 加载三级分类列表
    */
   const loadCatalogueList = async (grandId) => {
+    console.log('loadCatalogueList 被调用，grandId:', grandId)
     try {
       const res = await getSubNameByFatherId(grandId)
       if (res.result.code === 0) {
         catalogueList.value = res.result.data || []
         isSearchingCatalogue.value = false
         catalogueSearchResults.value = []
+        console.log('三级分类列表刷新成功，数量:', catalogueList.value.length)
       } else {
         catalogueList.value = []
         ElMessage.error(res.result.msg || '获取分类列表失败')
@@ -239,12 +253,17 @@ export const useIbookStore = defineStore('ibook', () => {
 
       const res = await disGetIbookGoods(data)
       if (res.result.code === 0) {
-        goodsList.value = res.result.page.list || []
+        const rawList = res.result.page.list || []
+        // 确保 isDownload 正确：接口可能不返回，从 nxDistributerGoodsEntity 推导
+        goodsList.value = rawList.map(item => ({
+          ...item,
+          isDownload: item.isDownload ?? (item.nxDistributerGoodsEntity ? 1 : 0)
+        }))
         currentPage.value = res.result.page.currentPage || page
         totalPage.value = res.result.page.totalPage || 0
         totalCount.value = res.result.page.totalCount || 0
         isSearchingGoods.value = false
-        goodsSearchResults.value = []
+        goodsSearchStr.value = ''
       } else {
         goodsList.value = []
         ElMessage.error(res.result.msg || '获取商品列表失败')
@@ -263,6 +282,9 @@ export const useIbookStore = defineStore('ibook', () => {
       isSearchingCatalogue.value = false
       catalogueSearchResults.value = []
       catalogueSearchStr.value = ''
+      // 清空搜索时，清空选中的三级分类
+      selectedFatherId.value = null
+      selectedFatherName.value = null
       return
     }
 
@@ -289,42 +311,11 @@ export const useIbookStore = defineStore('ibook', () => {
   }
 
   /**
-   * 搜索四级商品
+   * 搜索四级商品（本地过滤，不请求接口）
    */
-  const searchGoods = async (searchStr) => {
-    if (!searchStr || !searchStr.trim()) {
-      isSearchingGoods.value = false
-      goodsSearchResults.value = []
-      goodsSearchStr.value = ''
-      return
-    }
-
-    if (!selectedFatherId.value) {
-      ElMessage.warning('请先选择三级分类')
-      return
-    }
-
-    try {
-      goodsSearchStr.value = searchStr
-      const disId = disInfo.value?.nxDistributerId || gbDisInfo.value?.gbDistributerId
-      const data = {
-        searchStr: searchStr.trim(),
-        fatherId: selectedFatherId.value,
-        disId: disId
-      }
-
-      const res = await queryCategoryGoodsWithNxDisByQuickSearch(data)
-      if (res.result.code === 0) {
-        goodsSearchResults.value = res.result.data || []
-        isSearchingGoods.value = true
-      } else {
-        goodsSearchResults.value = []
-        ElMessage.error(res.result.msg || '搜索失败')
-      }
-    } catch (error) {
-      console.error('搜索四级商品失败:', error)
-      ElMessage.error('搜索失败')
-    }
+  const searchGoods = (str) => {
+    goodsSearchStr.value = str ? str.trim() : ''
+    isSearchingGoods.value = !!goodsSearchStr.value
   }
 
   /**
@@ -397,7 +388,7 @@ export const useIbookStore = defineStore('ibook', () => {
 
       const res = await downDisGoods(dg)
       if (res.result.code === 0) {
-        // 更新商品状态
+        // 更新商品状态（列表和搜索结果）
         const index = goodsList.value.findIndex(item => item.nxGoodsId === goods.nxGoodsId)
         if (index !== -1) {
           goodsList.value[index].isDownload = 1
@@ -432,7 +423,7 @@ export const useIbookStore = defineStore('ibook', () => {
 
       const res = await cancleDownDisGoods(data)
       if (res.result.code === 0) {
-        // 更新商品状态
+        // 更新商品状态（列表和搜索结果）
         const index = goodsList.value.findIndex(item => item.nxGoodsId === goods.nxGoodsId)
         if (index !== -1) {
           goodsList.value[index].isDownload = 0
@@ -636,7 +627,6 @@ export const useIbookStore = defineStore('ibook', () => {
     goodsSearchStr,
     goodsSearchType,
     isSearchingGoods,
-    goodsSearchResults,
     
     // Computed
     displayCatalogueList,

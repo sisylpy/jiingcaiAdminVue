@@ -68,7 +68,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Loading } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { updateFather, updateFatherBig } from '@/api/ibook'
-import apiConfig from '@/api/config'
+import apiConfig, { buildImageUrl } from '@/api/config'
 
 const router = useRouter()
 const route = useRoute()
@@ -92,10 +92,10 @@ onMounted(() => {
     
     // 显示原有图片
     if (goods.nxGoodsFile) {
-      thumbnailUrl.value = apiConfig.imageBaseURL + goods.nxGoodsFile
+      thumbnailUrl.value = buildImageUrl(goods.nxGoodsFile, apiConfig.imageBaseURL)
     }
     if (goods.nxGoodsFileLarge) {
-      largeImageUrl.value = apiConfig.imageBaseURL + goods.nxGoodsFileLarge
+      largeImageUrl.value = buildImageUrl(goods.nxGoodsFileLarge, apiConfig.imageBaseURL)
     }
   } else {
     goodsName.value = route.query.goodsName || ''
@@ -182,11 +182,55 @@ const processImage = (file) => {
             return
           }
 
+          // 计算缩放比例，使用 cover 模式填充目标尺寸（完全填充，不留空白）
+          const getCoverDimensions = (sourceWidth, sourceHeight, targetWidth, targetHeight) => {
+            const sourceRatio = sourceWidth / sourceHeight
+            const targetRatio = targetWidth / targetHeight
+            
+            let sourceX = 0, sourceY = 0, sourceDrawWidth, sourceDrawHeight
+            
+            if (sourceRatio > targetRatio) {
+              // 原图更宽，需要裁剪左右两侧，以高度为准
+              sourceDrawHeight = sourceHeight
+              sourceDrawWidth = sourceHeight * targetRatio
+              sourceX = (sourceWidth - sourceDrawWidth) / 2
+              sourceY = 0
+            } else {
+              // 原图更高，需要裁剪上下两侧，以宽度为准
+              sourceDrawWidth = sourceWidth
+              sourceDrawHeight = sourceWidth / targetRatio
+              sourceX = 0
+              sourceY = (sourceHeight - sourceDrawHeight) / 2
+            }
+            
+            return {
+              sourceX,
+              sourceY,
+              sourceDrawWidth,
+              sourceDrawHeight,
+              targetX: 0,
+              targetY: 0,
+              targetWidth,
+              targetHeight
+            }
+          }
+
           // 生成缩略图 (200x200)
           canvasEl.width = 200
           canvasEl.height = 200
-          ctx.clearRect(0, 0, 200, 200)
-          ctx.drawImage(img, 10, 0, 200, 200)
+          // 先填充白色背景，确保没有黑色
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, 200, 200)
+          
+          const thumbDimensions = getCoverDimensions(img.width, img.height, 200, 200)
+          ctx.drawImage(
+            img,
+            thumbDimensions.sourceX, thumbDimensions.sourceY,
+            thumbDimensions.sourceDrawWidth, thumbDimensions.sourceDrawHeight,
+            thumbDimensions.targetX, thumbDimensions.targetY,
+            thumbDimensions.targetWidth, thumbDimensions.targetHeight
+          )
+          
           canvasEl.toBlob((thumbnailBlob) => {
             if (!thumbnailBlob) {
               reject(new Error('生成缩略图失败'))
@@ -196,8 +240,18 @@ const processImage = (file) => {
             // 生成大图 (800x800)
             canvasEl.width = 800
             canvasEl.height = 800
-            ctx.clearRect(0, 0, 800, 800)
-            ctx.drawImage(img, 0, 0, 800, 800)
+            // 先填充白色背景，确保没有黑色
+            ctx.fillStyle = '#ffffff'
+            ctx.fillRect(0, 0, 800, 800)
+            
+            const largeDimensions = getCoverDimensions(img.width, img.height, 800, 800)
+            ctx.drawImage(
+              img,
+              largeDimensions.sourceX, largeDimensions.sourceY,
+              largeDimensions.sourceDrawWidth, largeDimensions.sourceDrawHeight,
+              largeDimensions.targetX, largeDimensions.targetY,
+              largeDimensions.targetWidth, largeDimensions.targetHeight
+            )
             canvasEl.toBlob((largeImageBlob) => {
               if (!largeImageBlob) {
                 reject(new Error('生成大图失败'))

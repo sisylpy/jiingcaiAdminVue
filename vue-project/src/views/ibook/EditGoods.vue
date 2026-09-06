@@ -276,7 +276,13 @@ const handleSave = async () => {
       
       // 排序和状态
       nxGoodsSort: goods.nxGoodsSort || null,
-      nxGoodsSonsSort: form.value.nxGoodsSonsSort || goods.nxGoodsSonsSort || null,
+      // 如果表单中有值（包括0），使用表单值；否则使用原始值；如果都没有则为null
+      // 注意：需要明确检查，不能使用 || 运算符，因为 0 和 '' 都是 falsy 值
+      nxGoodsSonsSort: (form.value.nxGoodsSonsSort !== undefined && form.value.nxGoodsSonsSort !== '') 
+        ? Number(form.value.nxGoodsSonsSort)
+        : (goods.nxGoodsSonsSort !== undefined && goods.nxGoodsSonsSort !== null && goods.nxGoodsSonsSort !== '') 
+          ? Number(goods.nxGoodsSonsSort) 
+          : null,
       nxGoodsIsHidden: form.value.nxGoodsIsHidden !== undefined ? form.value.nxGoodsIsHidden : (goods.nxGoodsIsHidden || 0),
       nxGoodsIsOldestSon: form.value.nxGoodsIsOldestSon !== undefined ? form.value.nxGoodsIsOldestSon : (goods.nxGoodsIsOldestSon || 0),
       

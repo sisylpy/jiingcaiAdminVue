@@ -27,6 +27,10 @@
 
     <template #footer>
       <div class="dialog-footer">
+        <el-button v-if="isEdit" type="danger" @click="handleDelete" :loading="deleting">
+          删除
+        </el-button>
+        <div style="flex: 1;"></div>
         <el-button @click="handleClose">取消</el-button>
         <el-button type="primary" @click="handleConfirm" :loading="loading">
           确定
@@ -38,7 +42,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const props = defineProps({
   modelValue: {
@@ -55,7 +59,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:modelValue', 'success'])
+const emit = defineEmits(['update:modelValue', 'success', 'delete'])
 
 const dialogVisible = computed({
   get: () => props.modelValue,
@@ -71,6 +75,7 @@ const form = ref({
 
 const formRef = ref(null)
 const loading = ref(false)
+const deleting = ref(false)
 
 const rules = {
   aliasName: [
@@ -128,6 +133,42 @@ const handleConfirm = async () => {
 const handleClose = () => {
   dialogVisible.value = false
 }
+
+const handleDelete = async () => {
+  if (!props.alias) {
+    ElMessage.warning('缺少别名信息')
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除别名"${props.alias.nxAliasName}"吗？`,
+      '确认删除',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+
+    deleting.value = true
+    
+    // 触发删除事件，让父组件处理删除逻辑
+    emit('delete', {
+      aliasId: props.alias.nxAliasId,
+      alias: props.alias
+    })
+    
+    // 关闭弹窗
+    dialogVisible.value = false
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('删除失败:', error)
+    }
+  } finally {
+    deleting.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -155,7 +196,8 @@ const handleClose = () => {
 
 .dialog-footer {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
   gap: 10px;
 }
 </style>

@@ -10,9 +10,32 @@ const request = axios.create({
   timeout: 30000
 })
 
+const TOKEN_STORAGE_KEYS = ['ibook_access_token', 'access_token', 'accessToken']
+
+const getStoredAccessToken = () => {
+  if (typeof window === 'undefined') return ''
+
+  for (const key of TOKEN_STORAGE_KEYS) {
+    const token = window.localStorage.getItem(key) || window.sessionStorage.getItem(key)
+    if (token) return token.trim()
+  }
+  return ''
+}
+
+const toBearerToken = (token) => {
+  return /^Bearer\s+/i.test(token) ? token : `Bearer ${token}`
+}
+
 // 请求拦截器
 request.interceptors.request.use(
   (config) => {
+    // 如果页面由新登录系统打开，透传它已保存的标准 Bearer token。
+    // token 只从当前会话读取，不在前端代码或构建环境中内置密钥。
+    const accessToken = getStoredAccessToken()
+    if (accessToken && !config.headers.Authorization) {
+      config.headers.Authorization = toBearerToken(accessToken)
+    }
+
     // 对于 POST 请求，默认使用 application/x-www-form-urlencoded
     if (config.method === 'post' || config.method === 'POST') {
       // 如果数据是 FormData，不处理（让浏览器自动设置 Content-Type）
@@ -44,7 +67,6 @@ request.interceptors.request.use(
         config.data = JSON.stringify(config.data)
       }
     }
-    // 可以在这里添加 token 等
     return config
   },
   (error) => {
@@ -61,10 +83,16 @@ request.interceptors.response.use(
     }
   },
   (error) => {
-    ElMessage.error(error.message || '请求失败，请检查网络')
+    const status = error.response?.status
+    if (status === 401) {
+      ElMessage.error('登录已失效，请重新登录')
+    } else if (status === 403) {
+      ElMessage.error('请求被服务器拒绝，请检查登录权限或网页访问地址')
+    } else {
+      ElMessage.error(error.message || '请求失败，请检查网络')
+    }
     return Promise.reject(error)
   }
 )
 
 export default request
-

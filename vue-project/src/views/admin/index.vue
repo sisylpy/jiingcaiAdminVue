@@ -2,6 +2,7 @@
   <div class="admin-page">
     <div class="page-header">
       <h2>选择分销商</h2>
+      <h3 class="prompt-link" @click="goToPromptManage">打开 prompt 管理</h3>
     </div>
 
     <!-- NX 分销商列表 -->
@@ -108,6 +109,10 @@ const selectGbDistributer = (item) => {
   // 跳转到 ibook 页面（使用路由名称，自动处理 base path）
   router.push({ name: 'Ibook' })
 }
+
+const goToPromptManage = () => {
+  router.push({ name: 'PromptManage' })
+}
 </script>
 
 <style scoped>
@@ -115,6 +120,9 @@ const selectGbDistributer = (item) => {
   padding: 20px;
   max-width: 1200px;
   margin: 0 auto;
+  height: 100vh;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .page-header {
@@ -126,6 +134,19 @@ const selectGbDistributer = (item) => {
   font-size: 26px;
   color: #303133;
   margin: 0;
+}
+
+.prompt-link {
+  font-size: 18px;
+  color: #409eff;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: color 0.3s;
+}
+
+.prompt-link:hover {
+  color: #66b1ff;
+  text-decoration: underline;
 }
 
 .distributor-section {

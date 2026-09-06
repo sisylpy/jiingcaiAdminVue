@@ -15,6 +15,8 @@
         </template>
       </el-input>
       <el-button type="primary" @click="handleAdd" style="margin-left: 10px;">添加商品</el-button>
+      <el-button type="primary" @click="handleSort" style="margin-left: 10px;">排序四级</el-button>
+
     </div>
 
     <!-- 商品列表 -->
@@ -25,6 +27,7 @@
         :goods="item"
         :index="index"
         :image-base-url="imageBaseUrl"
+        :is-adding-recommend="isAddingRecommend"
         @download="handleDownload"
         @cancel-download="handleCancelDownload"
         @edit="handleEdit"
@@ -39,6 +42,7 @@
         @add-standard="handleAddStandard"
         @edit-standard="handleEditStandard"
         @delete-standard="handleDeleteStandard"
+        @add-recommend="handleAddRecommend"
       />
       <div v-if="displayList.length === 0" class="empty-tip">
         暂无商品数据
@@ -55,6 +59,13 @@
         @current-change="handlePageChange"
       />
     </div>
+
+    <!-- 排序弹窗 -->
+    <SortGoodsDialog
+      v-model="sortDialogVisible"
+      :goods-list="props.goodsList"
+      @success="handleSortSuccess"
+    />
   </div>
 </template>
 
@@ -62,6 +73,7 @@
 import { ref, computed } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import GoodsCard from './GoodsCard.vue'
+import SortGoodsDialog from '@/components/SortGoodsDialog/index.vue'
 
 const props = defineProps({
   goodsList: {
@@ -87,12 +99,23 @@ const props = defineProps({
   imageBaseUrl: {
     type: String,
     default: ''
+  },
+  // 是否处于添加推荐状态（临时商品侧边栏点击了推荐）
+  isAddingRecommend: {
+    type: Boolean,
+    default: false
+  },
+  // 当前正在添加推荐的临时商品ID
+  recommendLsGoodsId: {
+    type: [Number, String],
+    default: null
   }
 })
 
 const emit = defineEmits([
   'search',
   'page-change',
+  'add-recommend',
   'download',
   'cancel-download',
   'edit',
@@ -107,11 +130,13 @@ const emit = defineEmits([
   'add-standard',
   'edit-standard',
   'delete-standard',
-  'add'
+  'add',
+  'refresh'
 ])
 
 const searchStr = ref('')
 const currentPage = ref(props.currentPage)
+const sortDialogVisible = ref(false)
 
 const displayList = computed(() => {
   return props.goodsList
@@ -146,6 +171,17 @@ const handleAddStandard = (goods) => emit('add-standard', goods)
 const handleEditStandard = (standard, goods) => emit('edit-standard', standard, goods)
 const handleDeleteStandard = (standardId) => emit('delete-standard', standardId)
 const handleAdd = () => emit('add')
+const handleAddRecommend = (goods) => emit('add-recommend', goods)
+
+const handleSort = () => {
+  // 打开排序弹窗
+  sortDialogVisible.value = true
+}
+
+const handleSortSuccess = () => {
+  // 排序成功后，触发刷新事件
+  emit('refresh')
+}
 </script>
 
 <style scoped>

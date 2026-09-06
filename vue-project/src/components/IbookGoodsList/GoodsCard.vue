@@ -2,7 +2,7 @@
   <div class="goods-card">
     <div class="goods-header">
       <span class="goods-index">
-        <span class="sort-value" v-if="goods.nxGoodsSonsSort">[{{ goods.nxGoodsSonsSort }}]</span>
+        <span class="sort-value" v-if="getGoodsSortValue(goods) != null">[{{ getGoodsSortValue(goods) }}]</span>
         {{ index + 1 }}.
       </span>
       <img :src="goodsImage" class="goods-image" alt="商品图片" />
@@ -42,6 +42,13 @@
           <span v-if="goods.nxGoodsDetail" class="detail">{{ goods.nxGoodsDetail }}</span>
           <span v-if="goods.nxGoodsPlace" class="place">产地: {{ goods.nxGoodsPlace }}</span>
         </div>
+        <div class="goods-spec">
+          <span class="label">包装:</span>
+          <span v-if="goods.nxGoodsItemsPerCarton">{{ goods.nxGoodsItemsPerCarton }}{{ goods.nxGoodsStandardname }}/</span>
+          <span v-if="goods.nxGoodsCartonUnit">{{ goods.nxGoodsCartonUnit }}</span>
+
+        </div>
+
         <div class="goods-standard">
           <span class="label">订货单位:</span>
           <span class="standard-item">{{ goods.nxGoodsStandardname }}</span>
@@ -70,7 +77,7 @@
       </div>
       <div class="download-btn">
         <el-icon
-          v-if="goods.isDownload == 1"
+          v-if="(goods.isDownload == 1) || goods.nxDistributerGoodsEntity"
           class="icon-check"
           size="24"
           @click="$emit('cancel-download', goods)"
@@ -96,11 +103,19 @@
       <el-button size="small" @click="$emit('move-father', goods)">品移</el-button>
       <el-button size="small" @click="$emit('exchange', goods)">找替代</el-button>
       <el-button
-        v-if="goods.isDownload == 1"
+        v-if="(goods.isDownload == 1) || goods.nxDistributerGoodsEntity"
         size="small"
         @click="$emit('replace-temp', goods)"
       >
         替换临时
+      </el-button>
+      <el-button
+        v-if="isAddingRecommend"
+        size="small"
+        type="success"
+        @click="$emit('add-recommend', goods)"
+      >
+        添加推荐商品
       </el-button>
     </div>
   </div>
@@ -109,6 +124,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Check, Download, Hide, Search, ShoppingBag } from '@element-plus/icons-vue'
+import { buildImageUrl } from '@/api/config'
 
 const props = defineProps({
   goods: {
@@ -122,13 +138,27 @@ const props = defineProps({
   imageBaseUrl: {
     type: String,
     default: ''
+  },
+  // 是否处于添加推荐状态
+  isAddingRecommend: {
+    type: Boolean,
+    default: false
   }
 })
 
 const goodsImage = computed(() => {
-  if (!props.goods.nxGoodsFile) return ''
-  return props.imageBaseUrl + props.goods.nxGoodsFile
+  return buildImageUrl(props.goods.nxGoodsFile, props.imageBaseUrl)
 })
+
+// 获取商品排序值：优先使用配送商品的排序字段 nxDgGoodsSonsSort，如果没有则使用商品本身的排序字段 nxGoodsSonsSort
+const getGoodsSortValue = (goods) => {
+  // 优先使用配送商品的排序字段
+  if (goods.nxDistributerGoodsEntity?.nxDgGoodsSonsSort != null) {
+    return goods.nxDistributerGoodsEntity.nxDgGoodsSonsSort
+  }
+  // 如果没有配送商品排序字段，使用商品本身的排序字段
+  return goods.nxGoodsSonsSort
+}
 
 // 构建搜索关键词：品牌 + 商品名称 + 规格
 const buildSearchKeyword = () => {

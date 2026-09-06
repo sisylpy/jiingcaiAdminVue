@@ -55,22 +55,6 @@ export const queryAllGoodsWithNxDisByQuickSearch = (data) => {
 }
 
 /**
- * 搜索四级商品（分类内搜索）
- * @param {Object} data - { searchStr, fatherId, disId }
- */
-export const queryCategoryGoodsWithNxDisByQuickSearch = (data) => {
-  return request({
-    url: 'nxgoods/queryCategoryGoodsWithNxDisByQuickSearch',
-    method: 'POST',
-    data: {
-      searchStr: data.searchStr,
-      fatherId: data.fatherId,
-      disId: data.disId
-    }
-  })
-}
-
-/**
  * 下载商品到分销商
  * @param {Object} data - 商品数据
  */
@@ -150,7 +134,10 @@ export const saveStandard = (data) => {
   return request({
     url: 'nxstandard/saveNxStandard',
     method: 'POST',
-    data: data
+    data: data,
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8'
+    }
   })
 }
 
@@ -162,7 +149,10 @@ export const updateStandard = (data) => {
   return request({
     url: 'nxstandard/updateStandard',
     method: 'POST',
-    data: data
+    data: data,
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8'
+    }
   })
 }
 
@@ -174,18 +164,6 @@ export const deleteStandard = (standardId) => {
   return request({
     url: `nxstandard/deleteStandard/${standardId}`,
     method: 'GET'
-  })
-}
-
-/**
- * 更新三级分类名称
- * @param {Object} data - 分类对象
- */
-export const updateFatherName = (data) => {
-  return request({
-    url: 'nxgoods/updateFatherName',
-    method: 'POST',
-    data: data
   })
 }
 
@@ -229,32 +207,6 @@ export const updateFatherBig = (file, goodsName, goodsId) => {
     data: formData,
     headers: {
       'Content-Type': 'multipart/form-data'
-    }
-  })
-}
-
-/**
- * 删除三级分类
- * @param {String|Number} fatherId
- */
-export const delteNxFather = (fatherId) => {
-  return request({
-    url: `nxgoods/delteNxFather/${fatherId}`,
-    method: 'GET'
-  })
-}
-
-/**
- * 移动商品
- * @param {Object} data - { moveId, toFatherId }
- */
-export const moveGoods = (data) => {
-  return request({
-    url: 'nxdistributergoods/moveGoods',
-    method: 'POST',
-    data: {
-      moveId: data.moveId,
-      toFatherId: data.toFatherId
     }
   })
 }
@@ -311,7 +263,7 @@ export const saveNxGoodsWithFather = (data) => {
  */
 export const exchangeNewGoods = (data) => {
   return request({
-    url: 'nxdistributergoods/exchangeNewGoods',
+    url: 'nxdistributergoodspart/exchangeNewGoods',
     method: 'POST',
     data: {
       deleteId: data.deleteId,
@@ -387,3 +339,54 @@ export const updateNxFatherGoodsSort = (data) => {
   })
 }
 
+/**
+ * 商品 AI 分类（调用腾讯元器分类助手）
+ * @param {Object} data - { goodsName }
+ * @param {String} data.goodsName - 商品名称（必填）
+ */
+export const chatWithDeepSeek = (data) => {
+  return request({
+    url: 'goods/ai-classify',
+    method: 'POST',
+    data: {
+      goodsName: data.goodsName || '' // 只传 goodsName 参数，符合 API 文档
+    }
+  })
+}
+
+/**
+ * 商品信息补全与结构化接口
+ * 上传 Excel 文件，对商品原始文本进行信息补全和结构化处理
+ * @param {File} file - Excel 文件（必填，支持 .xls 和 .xlsx）
+ * @param {String|Number} disId - 分销商ID（必填）
+ * @return 补全后的商品信息 JSON 数组
+ */
+export const enrichGoodsFromExcel = (file, disId) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('disId', disId)
+  return request({
+    url: 'ocr/enrichGoodsFromExcel',
+    method: 'POST',
+    data: formData,
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    },
+    timeout: 180000 // 3分钟超时，因为Excel处理和AI解析需要较长时间
+  })
+}
+
+/**
+ * 更新商品排序
+ * @param {Array<Integer>} ids - 商品ID数组，按排序后的顺序
+ */
+export const updateSorts = (ids) => {
+  return request({
+    url: 'nxgoods/updateSorts',
+    method: 'POST',
+    data: ids,
+    headers: {
+      'Content-Type': 'application/json;charset=utf-8'
+    }
+  })
+}

@@ -27,7 +27,7 @@
         <div class="goods-image-container">
           <img
             v-if="item.nxGoodsFile"
-            :src="imageBaseURL + item.nxGoodsFile"
+            :src="buildImageUrl(item.nxGoodsFile, imageBaseURL)"
             class="goods-image"
             alt="商品图片"
           />
@@ -82,7 +82,7 @@ import { ElMessage } from 'element-plus'
 import { disGetIbookGoods } from '@/api/ibook'
 import { exchangeNxGoodsFatherId } from '@/api/ibook'
 import { useIbookStore } from '@/stores/ibook'
-import apiConfig from '@/api/config'
+import apiConfig, { buildImageUrl } from '@/api/config'
 
 const router = useRouter()
 const route = useRoute()

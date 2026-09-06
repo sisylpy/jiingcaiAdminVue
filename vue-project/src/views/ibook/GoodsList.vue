@@ -80,6 +80,15 @@
         @current-change="handlePageChange"
       />
     </div>
+
+    <!-- 添加/编辑订货单位弹窗 -->
+    <StandardDialog
+      v-model="standardDialogVisible"
+      :goods="currentGoods"
+      :standard="currentStandard"
+      @success="handleStandardSuccess"
+      @delete="handleStandardDelete"
+    />
   </div>
 </template>
 
@@ -88,9 +97,10 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { disGetIbookGoods, queryCategoryGoodsWithNxDisByQuickSearch, exchangeNewGoods } from '@/api/ibook'
+import { disGetIbookGoods, exchangeNewGoods } from '@/api/ibook'
 import { useIbookStore } from '@/stores/ibook'
 import GoodsCard from '@/components/IbookGoodsList/GoodsCard.vue'
+import StandardDialog from '@/components/StandardDialog/index.vue'
 import apiConfig from '@/api/config'
 
 const router = useRouter()
@@ -99,19 +109,22 @@ const ibookStore = useIbookStore()
 
 const loading = ref(false)
 const searchStr = ref('')
-const isSearching = ref(false)
 const currentPage = ref(1)
 const totalPage = ref(0)
 const totalCount = ref(0)
 const limit = ref(60)
 const goodsList = ref([])
-const searchResults = ref([])
 const fatherId = ref(null)
 const fatherName = ref('')
 const imageBaseUrl = apiConfig.imageBaseURL
 const isExchangeMode = ref(false) // 是否为找替代模式
 const exchangeGoods = ref(null) // 被替换的商品信息
 const changeId = ref(null) // 被替换商品的ID
+
+// 订货单位弹窗
+const standardDialogVisible = ref(false)
+const currentGoods = ref(null)
+const currentStandard = ref(null)
 
 onMounted(() => {
   // 从路由参数获取信息
@@ -156,12 +169,14 @@ const loadGoodsList = async (page = 1) => {
 
     const res = await disGetIbookGoods(data)
     if (res.result.code === 0) {
-      goodsList.value = res.result.page?.list || []
+      const rawList = res.result.page?.list || []
+      goodsList.value = rawList.map(item => ({
+        ...item,
+        isDownload: item.isDownload ?? (item.nxDistributerGoodsEntity ? 1 : 0)
+      }))
       currentPage.value = res.result.page?.currentPage || page
       totalPage.value = res.result.page?.totalPage || 0
       totalCount.value = res.result.page?.totalCount || 0
-      isSearching.value = false
-      searchResults.value = []
     } else {
       goodsList.value = []
       ElMessage.error(res.result.msg || '获取商品列表失败')
@@ -174,83 +189,46 @@ const loadGoodsList = async (page = 1) => {
   }
 }
 
-const handleSearch = () => {
-  if (!searchStr.value.trim()) {
-    isSearching.value = false
-    searchResults.value = []
-    return
-  }
-
-  searchGoods()
+// 本地过滤：按名称、品牌、拼音、规格、别名匹配
+const filterGoodsByKeyword = (list, keyword) => {
+  if (!keyword || !keyword.trim()) return list
+  const k = keyword.trim().toLowerCase()
+  return list.filter(g => {
+    const name = (g.nxGoodsName || '').toLowerCase()
+    const brand = (g.nxGoodsBrand || '').toLowerCase()
+    const pinyin = ((g.nxGoodsPinyin || '') + (g.nxGoodsPy || '')).toLowerCase()
+    const standard = (g.nxGoodsStandardname || '').toLowerCase()
+    const aliases = (g.nxAliasEntities || []).map(a => (a.nxAliasName || '').toLowerCase()).join(' ')
+    return name.includes(k) || brand.includes(k) || pinyin.includes(k) || standard.includes(k) || aliases.includes(k)
+  })
 }
 
-const searchGoods = async () => {
-  if (!searchStr.value.trim()) return
+const displayGoodsList = computed(() => {
+  return filterGoodsByKeyword(goodsList.value, searchStr.value)
+})
 
-  loading.value = true
-  try {
-    const disId = ibookStore.disInfo?.nxDistributerId || ibookStore.gbDisInfo?.gbDistributerId
-    if (!disId) {
-      ElMessage.warning('请先选择分销商')
-      return
-    }
-
-    const res = await queryCategoryGoodsWithNxDisByQuickSearch({
-      searchStr: searchStr.value,
-      fatherId: fatherId.value,
-      disId: disId
-    })
-
-    if (res.result.code === 0) {
-      searchResults.value = res.result.data || []
-      isSearching.value = true
-    } else {
-      ElMessage.error(res.result.msg || '搜索失败')
-    }
-  } catch (error) {
-    console.error('搜索失败:', error)
-    ElMessage.error('搜索失败')
-  } finally {
-    loading.value = false
-  }
+const handleSearch = () => {
+  // 本地过滤，v-model 更新 searchStr 后 displayGoodsList 自动响应
 }
 
 const handleClearSearch = () => {
   searchStr.value = ''
-  isSearching.value = false
-  searchResults.value = []
 }
-
-const displayGoodsList = computed(() => {
-  return isSearching.value ? searchResults.value : goodsList.value
-})
 
 const handlePageChange = (page) => {
   currentPage.value = page
-  if (!isSearching.value) {
-    loadGoodsList(page)
-  }
+  loadGoodsList(page)
 }
 
 const handleDownload = (goods) => {
   ibookStore.downloadGoods(goods).then(() => {
-    // 刷新列表
-    if (!isSearching.value) {
-      loadGoodsList(currentPage.value)
-    } else {
-      searchGoods()
-    }
+    loadGoodsList(currentPage.value)
   })
 }
 
 const handleCancelDownload = (goods) => {
   ibookStore.cancelDownloadGoods(goods).then(() => {
-    // 刷新列表
-    if (!isSearching.value) {
-      loadGoodsList(currentPage.value)
-    } else {
-      searchGoods()
-    }
+    loadGoodsList(currentPage.value)
   })
 }
 
@@ -331,31 +309,47 @@ const handleEditAlias = (alias, goods) => {
 
 const handleDeleteAlias = (aliasId) => {
   ibookStore.removeAlias(aliasId).then(() => {
-    if (!isSearching.value) {
-      loadGoodsList(currentPage.value)
-    } else {
-      searchGoods()
-    }
+    loadGoodsList(currentPage.value)
   })
 }
 
 const handleAddStandard = (goods) => {
-  // TODO: 实现添加订货单位弹窗
-  console.log('Add standard for', goods)
+  currentGoods.value = goods
+  currentStandard.value = null
+  standardDialogVisible.value = true
 }
 
 const handleEditStandard = (standard, goods) => {
-  // TODO: 实现编辑订货单位弹窗
-  console.log('Edit standard', standard)
+  currentGoods.value = goods
+  currentStandard.value = standard
+  standardDialogVisible.value = true
+}
+
+// 订货单位操作成功后的回调
+const handleStandardSuccess = async (data) => {
+  if (data.standard) {
+    // 编辑模式：更新订货单位
+    const updateData = {
+      nxStandardId: data.standard.nxStandardId,
+      nxStandardName: data.standardName
+    }
+    await ibookStore.updateStandardName(updateData)
+  } else {
+    // 添加模式：添加订货单位
+    await ibookStore.addStandard(data.goodsId, data.standardName)
+  }
+  loadGoodsList(currentPage.value)
+}
+
+// 删除订货单位（从弹窗中删除）
+const handleStandardDelete = async (data) => {
+  await ibookStore.removeStandard(data.standardId)
+  loadGoodsList(currentPage.value)
 }
 
 const handleDeleteStandard = (standardId) => {
   ibookStore.removeStandard(standardId).then(() => {
-    if (!isSearching.value) {
-      loadGoodsList(currentPage.value)
-    } else {
-      searchGoods()
-    }
+    loadGoodsList(currentPage.value)
   })
 }
 

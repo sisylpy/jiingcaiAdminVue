@@ -195,7 +195,7 @@ const loadFatherList = async (grandId) => {
 const selectFather = (father) => {
   // 跳转到独立的四级商品页面
   router.push({
-    path: '/ibook/goods-list',
+    name: 'GoodsList',
     query: {
       fatherId: father.nxGoodsId,
       fatherName: father.nxGoodsName,

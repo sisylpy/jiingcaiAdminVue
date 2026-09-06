@@ -8,7 +8,10 @@
       </span>
       <div class="top-actions">
         <el-button @click="handleSwitchDistributer">切换分销商</el-button>
-        <el-button type="success" @click="handleAddGoods">临时商品</el-button>
+        <el-button type="success" @click="handleOpenTempGoods(0)">未处理</el-button>
+        <el-button type="success" @click="handleOpenTempGoods(1)">推荐</el-button>
+        <el-button type="success" @click="handleOpenTempGoods(2)">申请添加</el-button>
+        <el-button type="success" @click="handleUploadExcel">上传excel模板</el-button>
       </div>
     </div>
 
@@ -20,7 +23,7 @@
         <div class="left-column">
           <IbookTree 
             :tree-data="treeData"
-            :expanded-keys="expandedKeys"
+            v-model:expanded-keys="expandedKeys"
             :selected-id="selectedGrandId"
             @node-click="handleTreeClick"
           />
@@ -52,7 +55,10 @@
             :total-count="totalCount"
             :limit="limit"
             :image-base-url="imageBaseUrl"
+            :is-adding-recommend="!!recommendLsGoodsId"
+            :recommend-ls-goods-id="recommendLsGoodsId"
             @page-change="handlePageChange"
+            @add-recommend="handleAddRecommend"
             @search="handleGoodsSearch"
             @download="handleDownload"
             @cancel-download="handleCancelDownload"
@@ -69,6 +75,7 @@
             @edit-standard="handleEditStandard"
             @delete-standard="handleDeleteStandard"
             @add="handleAddNewGoods"
+            @refresh="handleRefreshGoodsList"
           />
         </div>
       </div>
@@ -77,7 +84,7 @@
       <div v-if="tempGoodsDrawerVisible" class="temp-goods-sidebar">
         <div class="sidebar-header">
           <span class="sidebar-title">
-            临时商品
+            {{ tempGoodsSidebarTitle }}
             <span v-if="tempGoodsCount !== null" class="goods-count">({{ tempGoodsCount }})</span>
           </span>
           <el-button
@@ -94,8 +101,21 @@
             :model-value="true"
             :dis-id="tempGoodsDisId"
             :goods-id="tempGoodsId"
+            :active-status="tempGoodsStatus"
+            :recommend-ls-goods-id="recommendLsGoodsId"
+            :father-id="selectedFatherId"
+            :father-name="selectedFatherName"
+            :grand-id="selectedGrandId"
+            :grand-name="selectedGrandName"
+            :great-grand-id="greatGrandId"
+            :is-searching-catalogue="isSearchingCatalogue"
+            :search-type="catalogueSearchType"
+            :search-results="catalogueSearchResults"
+            :search-str="catalogueSearchStr"
             @exchange-success="handleTempGoodsExchangeSuccess"
             @goods-count-change="handleTempGoodsCountChange"
+            @start-add-recommend="handleStartAddRecommend"
+            @cancel-add-recommend="handleCancelAddRecommend"
           />
         </div>
       </div>
@@ -107,12 +127,23 @@
       :goods="currentGoods"
       :alias="currentAlias"
       @success="handleAliasSuccess"
+      @delete="handleAliasDelete"
     />
+
+    <!-- 添加/编辑订货单位弹窗 -->
+    <StandardDialog
+      v-model="standardDialogVisible"
+      :goods="currentGoods"
+      :standard="currentStandard"
+      @success="handleStandardSuccess"
+      @delete="handleStandardDelete"
+    />
+
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Close } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -122,19 +153,33 @@ import IbookCatalogue from '@/components/IbookCatalogue/index.vue'
 import IbookGoodsList from '@/components/IbookGoodsList/index.vue'
 import TempGoodsDrawer from '@/components/TempGoodsDrawer/index.vue'
 import AliasDialog from '@/components/AliasDialog/index.vue'
+import StandardDialog from '@/components/StandardDialog/index.vue'
 import apiConfig from '@/api/config'
+import { addRecommendGoods } from '@/api/distributer'
 
 const router = useRouter()
 const ibookStore = useIbookStore()
 
 // 从 store 获取数据
 const treeData = computed(() => ibookStore.treeData)
-const expandedKeys = computed(() => ibookStore.expandedKeys)
+const expandedKeys = computed({
+  get: () => {
+    console.log('index.vue - expandedKeys get 被调用，值:', ibookStore.expandedKeys)
+    return ibookStore.expandedKeys
+  },
+  set: (value) => {
+    console.log('index.vue - expandedKeys set 被调用，新值:', value)
+    ibookStore.expandedKeys = value
+  }
+})
 const selectedGrandId = computed(() => ibookStore.selectedGrandId)
+const selectedGrandName = computed(() => ibookStore.selectedGrandName)
 const catalogueList = computed(() => ibookStore.catalogueList)
 const catalogueSearchResults = computed(() => ibookStore.catalogueSearchResults)
 const catalogueSearchType = computed(() => ibookStore.catalogueSearchType)
+const catalogueSearchStr = computed(() => ibookStore.catalogueSearchStr)
 const selectedFatherId = computed(() => ibookStore.selectedFatherId)
+const selectedFatherName = computed(() => ibookStore.selectedFatherName)
 const displayGoodsList = computed(() => ibookStore.displayGoodsList)
 const currentPage = computed(() => ibookStore.currentPage)
 const totalPage = computed(() => ibookStore.totalPage)
@@ -144,11 +189,38 @@ const disInfo = computed(() => ibookStore.disInfo)
 const gbDisInfo = computed(() => ibookStore.gbDisInfo)
 const isSearchingCatalogue = computed(() => ibookStore.isSearchingCatalogue)
 
+// 计算一级分类ID（greatGrandId）
+const greatGrandId = computed(() => {
+  if (!selectedGrandId.value || !treeData.value.length) {
+    return null
+  }
+  for (const greatGrand of treeData.value) {
+    // treeData 已经转换格式，使用 originalData 获取原始数据
+    if (greatGrand.originalData?.nxGoodsEntityList) {
+      const found = greatGrand.originalData.nxGoodsEntityList.find(
+        grand => grand.nxGoodsId === selectedGrandId.value
+      )
+      if (found) {
+        return greatGrand.originalData.nxGoodsId
+      }
+    }
+  }
+  return null
+})
+
 // 临时商品侧边栏
 const tempGoodsDrawerVisible = ref(false)
 const tempGoodsDisId = ref(null)
 const tempGoodsId = ref(null)
 const tempGoodsCount = ref(null)
+const tempGoodsStatus = ref(0) // 0=未处理, 1=推荐, 2=申请添加
+const recommendLsGoodsId = ref(null) // 添加推荐状态：当前正在为哪个临时商品添加推荐
+
+// 临时商品侧边栏标题
+const tempGoodsSidebarTitle = computed(() => {
+  const titles = { 0: '未处理', 1: '推荐', 2: '申请添加' }
+  return titles[tempGoodsStatus.value] ?? '临时商品'
+})
 
 // 监听分销商变化，自动打开临时商品侧边栏
 watch([disInfo, gbDisInfo], ([newDisInfo, newGbDisInfo]) => {
@@ -172,6 +244,11 @@ const aliasDialogVisible = ref(false)
 const currentGoods = ref(null)
 const currentAlias = ref(null)
 
+// 订货单位弹窗
+const standardDialogVisible = ref(false)
+const currentStandard = ref(null)
+
+
 // 图片基础URL
 const imageBaseUrl = computed(() => {
   return apiConfig.imageBaseURL
@@ -185,7 +262,43 @@ onMounted(() => {
   window.addEventListener('refresh-goods-list', handleRefreshGoodsList)
   
   // 监听刷新三级分类列表事件（从新增三级分类页面返回时触发）
+  console.log('注册 refresh-catalogue-list 事件监听器')
   window.addEventListener('refresh-catalogue-list', handleRefreshCatalogueList)
+  console.log('refresh-catalogue-list 事件监听器已注册')
+  
+  // 检查是否有待处理的刷新请求（从 localStorage）
+  const refreshCatalogueFlag = localStorage.getItem('refresh-catalogue-list')
+  if (refreshCatalogueFlag) {
+    try {
+      const refreshData = JSON.parse(refreshCatalogueFlag)
+      console.log('检测到待处理的三级分类刷新请求:', refreshData)
+      localStorage.removeItem('refresh-catalogue-list')
+      // 延迟执行，确保页面完全加载
+      setTimeout(() => {
+        handleRefreshCatalogueList({ detail: refreshData })
+      }, 300)
+    } catch (error) {
+      console.error('解析三级分类刷新标志失败:', error)
+      localStorage.removeItem('refresh-catalogue-list')
+    }
+  }
+  
+  // 检查是否有待处理的商品列表刷新请求（从 localStorage）
+  const refreshGoodsFlag = localStorage.getItem('refresh-goods-list')
+  if (refreshGoodsFlag) {
+    try {
+      const refreshData = JSON.parse(refreshGoodsFlag)
+      console.log('检测到待处理的商品列表刷新请求:', refreshData)
+      localStorage.removeItem('refresh-goods-list')
+      // 延迟执行，确保页面完全加载
+      setTimeout(() => {
+        handleRefreshGoodsList({ detail: refreshData })
+      }, 300)
+    } catch (error) {
+      console.error('解析商品列表刷新标志失败:', error)
+      localStorage.removeItem('refresh-goods-list')
+    }
+  }
 })
 
 onUnmounted(() => {
@@ -194,42 +307,183 @@ onUnmounted(() => {
   window.removeEventListener('refresh-catalogue-list', handleRefreshCatalogueList)
 })
 
-const handleRefreshCatalogueList = () => {
-  // 刷新当前三级分类列表
-  if (selectedGrandId.value) {
-    ibookStore.loadCatalogueList(selectedGrandId.value)
+const handleRefreshCatalogueList = async (event) => {
+  // 刷新当前三级分类列表 - 直接刷新列表，不改变树节点的展开状态
+  console.log('handleRefreshCatalogueList 被调用，selectedGrandId:', selectedGrandId.value)
+  const refreshData = event?.detail || {}
+  const grandId = refreshData.grandId || selectedGrandId.value
+  const newCatalogue = refreshData.newCatalogue // 新添加的三级分类信息
+  console.log('刷新使用的 grandId:', grandId, '新添加的三级分类:', newCatalogue)
+  
+  if (grandId) {
+    console.log('开始刷新三级分类列表，grandId:', grandId)
+    // 直接刷新列表，不改变展开状态
+    // 保存当前的展开状态，确保不会关闭一级、二级展开菜单
+    const currentExpandedKeys = [...ibookStore.expandedKeys]
+    console.log('保存当前展开状态:', currentExpandedKeys)
+    
+    // 刷新三级分类列表
+    await ibookStore.loadCatalogueList(grandId)
+    
+    // 确保展开状态保持不变
+    await nextTick()
+    ibookStore.expandedKeys = currentExpandedKeys
+    console.log('恢复展开状态:', ibookStore.expandedKeys)
+    
+      // 如果有新添加的三级分类信息，自动选中它（只通过名称匹配）
+      if (newCatalogue && newCatalogue.nxGoodsName) {
+        console.log('查找新添加的三级分类:', newCatalogue)
+        // 直接使用 store 中的列表，确保获取最新数据
+        const list = ibookStore.catalogueList
+        console.log('当前三级分类列表数量:', list.length)
+        console.log('查找条件 - 名称:', newCatalogue.nxGoodsName)
+        
+        // 只通过名称匹配，选择第一个匹配的项
+        const matchedItem = list.find(item => item.nxGoodsName === newCatalogue.nxGoodsName)
+        
+        if (matchedItem) {
+          console.log('找到匹配的三级分类，自动选中:', matchedItem)
+          ibookStore.selectFather(matchedItem.nxGoodsId, matchedItem.nxGoodsName)
+          // 加载该三级分类的商品列表
+          ibookStore.loadGoodsList(matchedItem.nxGoodsId)
+        } else {
+          console.warn('未找到匹配的三级分类，可能已被删除或修改')
+        }
+      }
+  } else {
+    console.warn('无法刷新三级分类列表：未提供 grandId 且未选中二级分类')
   }
 }
 
-const handleRefreshGoodsList = () => {
+const handleRefreshGoodsList = (event) => {
   // 刷新当前商品列表
-  if (selectedFatherId.value) {
-    ibookStore.loadGoodsList(selectedFatherId.value, currentPage.value)
+  console.log('handleRefreshGoodsList 被调用，selectedFatherId:', selectedFatherId.value)
+  const refreshFatherId = event?.detail?.fatherId || selectedFatherId.value
+  console.log('刷新使用的 fatherId:', refreshFatherId)
+  
+  if (refreshFatherId) {
+    console.log('开始刷新商品列表，fatherId:', refreshFatherId)
+    ibookStore.loadGoodsList(refreshFatherId, currentPage.value)
+  } else {
+    console.warn('无法刷新商品列表：未提供 fatherId 且未选中三级分类')
   }
 }
 
-const handleTreeClick = (node) => {
-  ibookStore.selectGrand(node.id, node.label, node.color)
-  ibookStore.loadCatalogueList(node.id)
+const handleTreeClick = async (node) => {
+  console.log('=== handleTreeClick 被调用 ===')
+  console.log('节点信息:', node)
+  console.log('节点 level:', node.level)
+  console.log('节点 id:', node.id)
+  console.log('节点 label:', node.label)
+  console.log('当前 expandedKeys:', ibookStore.expandedKeys)
+  
+  // 如果是一级节点（level === 1），只展开/收起，不加载三级分类列表
+  if (node.level === 1) {
+    console.log('检测到一级节点，执行展开/收起操作')
+    // 切换展开状态 - 创建新数组以触发响应式更新
+    const currentKeys = [...ibookStore.expandedKeys]
+    const index = currentKeys.indexOf(node.id)
+    console.log('节点在 expandedKeys 中的索引:', index)
+    if (index > -1) {
+      console.log('节点已展开，执行收起操作')
+      currentKeys.splice(index, 1)
+    } else {
+      console.log('节点未展开，执行展开操作')
+      currentKeys.push(node.id)
+    }
+    // 使用新数组更新，确保响应式生效
+    ibookStore.expandedKeys = currentKeys
+    console.log('操作后的 expandedKeys:', ibookStore.expandedKeys)
+    console.log('操作后的 expandedKeys 类型:', Array.isArray(ibookStore.expandedKeys))
+    // 使用 nextTick 确保 DOM 更新
+    await nextTick()
+    console.log('nextTick 后的 expandedKeys:', ibookStore.expandedKeys)
+    // 清空选择状态和中间列表
+    ibookStore.selectGrand(null, null, null)
+    console.log('已清空选择状态')
+    return
+  }
+  
+  // 如果是二级节点（level === 2），才加载三级分类列表
+  if (node.level === 2) {
+    console.log('检测到二级节点，加载三级分类列表')
+    ibookStore.selectGrand(node.id, node.label, node.color)
+    ibookStore.loadCatalogueList(node.id)
+    return
+  }
+  
+  console.log('未匹配到任何节点级别，node.level:', node.level)
 }
 
 const handleCatalogueClick = async (item, searchType) => {
-  // 如果是在搜索模式下点击，保持搜索状态，不显示三级商品列表
+  console.log('handleCatalogueClick - item:', item, 'searchType:', searchType, 'isSearchingCatalogue:', ibookStore.isSearchingCatalogue)
+  
+  // 如果是在搜索模式下点击
   if (ibookStore.isSearchingCatalogue) {
-    // 如果是四级商品搜索结果（searchType === 1），打开其父级分类的商品列表
-    if (searchType === 1 && item.fatherGoods) {
-      // 获取父级（三级分类）信息
+    // 如果是四级商品搜索结果（searchType === 1），需要展开并选中一级、二级、三级分类
+    if (searchType === 1 && item.fatherGoods && item.grandGoods) {
+      // 获取各级分类信息
       const fatherId = item.fatherGoods.nxGoodsId
       const fatherName = item.fatherGoods.nxGoodsName
+      const grandId = item.grandGoods.nxGoodsId
+      const grandName = item.grandGoods.nxGoodsName
+      const grandColor = item.grandGoods.color || null
       
-      // 选择三级分类并加载商品列表（但不显示三级分类列表，保持搜索状态）
+      // 获取一级分类ID（通过 grandGoods.fatherGoods）
+      const greatGrandId = item.grandGoods.fatherGoods?.nxGoodsId
+      
+      console.log('搜索模式 - 四级商品，分类信息:', {
+        greatGrandId,
+        grandId,
+        grandName,
+        fatherId,
+        fatherName
+      })
+      
+      // 1. 展开一级分类（如果有一级分类信息）
+      if (greatGrandId) {
+        const currentExpandedKeys = [...ibookStore.expandedKeys]
+        if (!currentExpandedKeys.includes(greatGrandId)) {
+          currentExpandedKeys.push(greatGrandId)
+          ibookStore.expandedKeys = currentExpandedKeys
+          console.log('展开一级分类:', greatGrandId)
+        }
+      }
+      
+      // 2. 退出搜索模式并选中二级分类（这会清空搜索状态并加载三级分类列表）
+      ibookStore.selectGrand(grandId, grandName, grandColor)
+      console.log('选中二级分类:', grandId, grandName)
+      
+      // 3. 等待三级分类列表加载完成
+      await ibookStore.loadCatalogueList(grandId)
+      
+      // 4. 选中三级分类
       ibookStore.selectFather(fatherId, fatherName)
+      console.log('选中三级分类:', fatherId, fatherName)
+      
+      // 5. 加载商品列表
       await ibookStore.loadGoodsList(fatherId)
-      // 不清空搜索状态，继续保持搜索状态
     } else {
       // 三级商品，选择三级分类并加载商品列表（但不显示三级分类列表，保持搜索状态）
-      ibookStore.selectFather(item.nxGoodsId, item.nxGoodsName)
-      await ibookStore.loadGoodsList(item.nxGoodsId)
+      const fatherId = item.nxGoodsId
+      const fatherName = item.nxGoodsName
+      
+      console.log('搜索模式 - 三级商品，信息:', { fatherId, fatherName })
+      
+      // 如果有二级分类信息，设置 selectedGrandId（用于临时商品添加功能）
+      // 注意：不调用 selectGrand，因为它会清空搜索状态
+      if (item.grandGoods) {
+        ibookStore.selectedGrandId = item.grandGoods.nxGoodsId
+        ibookStore.selectedGrandName = item.grandGoods.nxGoodsName
+        console.log('设置 selectedGrandId:', item.grandGoods.nxGoodsId)
+      }
+      
+      ibookStore.selectFather(fatherId, fatherName)
+      console.log('调用 selectFather 后，selectedFatherId:', ibookStore.selectedFatherId, 'selectedFatherName:', ibookStore.selectedFatherName)
+      // 等待响应式更新
+      await nextTick()
+      console.log('nextTick 后，selectedFatherId:', ibookStore.selectedFatherId, 'selectedFatherName:', ibookStore.selectedFatherName)
+      await ibookStore.loadGoodsList(fatherId)
       // 不清空搜索状态，继续保持搜索状态
     }
   } else {
@@ -370,6 +624,7 @@ const handleReplaceTemp = (goods) => {
   }
   tempGoodsId.value = goods.nxGoodsId
   tempGoodsDisId.value = disId
+  tempGoodsStatus.value = 0 // 替换时默认显示未处理
   tempGoodsDrawerVisible.value = true
 }
 
@@ -392,13 +647,15 @@ const handleDeleteAlias = (aliasId) => {
 }
 
 const handleAddStandard = (goods) => {
-  // 打开添加订货单位弹窗
-  // TODO: 实现弹窗组件
+  currentGoods.value = goods
+  currentStandard.value = null
+  standardDialogVisible.value = true
 }
 
-const handleEditStandard = (standard) => {
-  // 打开编辑订货单位弹窗
-  // TODO: 实现弹窗组件
+const handleEditStandard = (standard, goods) => {
+  currentGoods.value = goods
+  currentStandard.value = standard
+  standardDialogVisible.value = true
 }
 
 const handleDeleteStandard = (standardId) => {
@@ -498,17 +755,47 @@ const handleAddNewGoods = () => {
   })
 }
 
-const handleAddGoods = () => {
-  // 打开临时商品侧边栏（不带 goodsId，用于查看临时商品）
+// 打开临时商品侧边栏（按状态：0=未处理, 1=推荐, 2=申请添加）
+const handleOpenTempGoods = (status) => {
   const disId = ibookStore.disInfo?.nxDistributerId || ibookStore.gbDisInfo?.gbDistributerId
   if (!disId) {
     ElMessage.warning('请先选择分销商')
     return
   }
-  
   tempGoodsId.value = null
   tempGoodsDisId.value = disId
+  tempGoodsStatus.value = status
+  recommendLsGoodsId.value = null
   tempGoodsDrawerVisible.value = true
+}
+
+// 开始为临时商品添加推荐（从 TempGoodsDrawer 触发）
+const handleStartAddRecommend = (lsGoodsId) => {
+  recommendLsGoodsId.value = lsGoodsId
+}
+
+// 取消添加推荐
+const handleCancelAddRecommend = () => {
+  recommendLsGoodsId.value = null
+}
+
+// 添加推荐商品（从 IbookGoodsList 四级商品点击触发）
+const handleAddRecommend = async (goods) => {
+  if (!recommendLsGoodsId.value || !goods?.nxGoodsId) return
+  try {
+    const res = await addRecommendGoods(recommendLsGoodsId.value, goods.nxGoodsId)
+    if (res.result?.code === 0) {
+      ElMessage.success('添加推荐成功')
+      recommendLsGoodsId.value = null
+      // 通知 TempGoodsDrawer 刷新列表（通过 goods-count-change 或单独事件）
+      window.dispatchEvent(new CustomEvent('temp-goods-reload'))
+    } else {
+      ElMessage.error(res.result?.msg || '添加推荐失败')
+    }
+  } catch (error) {
+    console.error('添加推荐失败:', error)
+    ElMessage.error('添加推荐失败')
+  }
 }
 
 // 临时商品替换成功后的回调
@@ -520,6 +807,30 @@ const handleTempGoodsExchangeSuccess = () => {
 // 临时商品数量变化回调
 const handleTempGoodsCountChange = (count) => {
   tempGoodsCount.value = count
+}
+
+// 订货单位操作成功后的回调
+const handleStandardSuccess = async (data) => {
+  if (data.standard) {
+    // 编辑模式：更新订货单位
+    const updateData = {
+      nxStandardId: data.standard.nxStandardId,
+      nxStandardName: data.standardName
+    }
+    await ibookStore.updateStandardName(updateData)
+  } else {
+    // 添加模式：添加订货单位
+    await ibookStore.addStandard(data.goodsId, data.standardName)
+  }
+  // 刷新商品列表
+  handleRefreshGoodsList()
+}
+
+// 删除订货单位
+const handleStandardDelete = async (data) => {
+  await ibookStore.removeStandard(data.standardId)
+  // 刷新商品列表
+  handleRefreshGoodsList()
 }
 
 // 别名操作成功后的回调
@@ -535,6 +846,13 @@ const handleAliasSuccess = async (data) => {
   handleRefreshGoodsList()
 }
 
+// 删除别名
+const handleAliasDelete = async (data) => {
+  await ibookStore.removeAlias(data.aliasId)
+  // 刷新商品列表
+  handleRefreshGoodsList()
+}
+
 const handleSwitchDistributer = () => {
   router.push({ name: 'Admin' })
 }
@@ -542,6 +860,22 @@ const handleSwitchDistributer = () => {
 const goBack = () => {
   router.back()
 }
+
+// Excel上传相关
+const handleUploadExcel = () => {
+  const disId = disInfo.value?.nxDistributerId || gbDisInfo.value?.gbDistributerId
+  if (!disId) {
+    ElMessage.warning('请先选择分销商')
+    return
+  }
+  router.push({
+    name: 'ExcelUpload',
+    query: {
+      disId: disId
+    }
+  })
+}
+
 
 </script>
 
